@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Legend Tech Academy</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" href="logo.png">
+    <style>
+        :root {
+            --primary: #4a00e0;
+            --secondary: #8e2de2;
+            --accent: #a78bfa;
+            --dark: #1a1a2e;
+            --light: #f8f9fa;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --font-heading: 'Inter', 'Segoe UI', sans-serif;
+            --font-body: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+        }
+        
+        html {
+            overflow-x: hidden;
+            width: 100%;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-body);
+        }
+        
+        h1, h2, h3, h4, h5, h6, .logo, .section-title, .stat-number {
+            font-family: var(--font-heading);
+        }
+        
+        h1, h2, h3 {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        
+        code, pre, .course-id-tag, .mono {
+            font-family: var(--font-mono);
+        }
+        
+        body {
+            background-color: var(--dark);
+            color: var(--light);
+            min-height: 100vh;
+            overflow-x: hidden;
+            width: 100%;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        
+        img { max-width: 100%; height: auto; }
+        
+        .users-table-container {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* Loader Styles */
+        .loader-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(26, 26, 46, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        
+        .loader {
+            width: 100px;
+            height: 100px;
+            position: relative;
+        }
+        
+        .loader-circle {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 8px solid transparent;
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite;
+        }
+        
+        .loader-circle:nth-child(2) {
+            border-top-color: var(--secondary);
+            animation-delay: 0.3s;
+            width: 80%;
+            height: 80%;
+            top: 10%;
+            left: 10%;
+        }
+        
+        .loader-circle:nth-child(3) {
+            border-top-color: var(--primary);
+            animation-delay: 0.6s;
+            width: 60%;
+            height: 60%;
+            top: 20%;
+            left: 20%;
+        }
+        
+        .loader-text {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            color: var(--accent);
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Admin Container */
+        .admin-container {
+            display: none;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        
+        .admin-header {
+            background: rgba(26, 26, 46, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 15px;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--accent), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            display: flex;
+            align-items: center;
+        }
+        
+        .logo img {
+            height: 30px;
+            margin-right: 10px;
+        }
+        
+        .admin-nav {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .nav-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .nav-btn.active {
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+        }
+        
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .admin-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+        
+        @media (min-width: 992px) {
+            .admin-content {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        
+        .admin-section {
+            background: rgba(26, 26, 46, 0.7);
+            border-radius: 15px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent);
+            border-bottom: 2px solid var(--secondary);
+            padding-bottom: 0.5rem;
+        }
+        
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+        }
+        
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 0.8rem 1.5rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(74, 0, 224, 0.4);
+        }
+        
+        .btn-full {
+            width: 100%;
+        }
+        
+        /* Users Table */
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .users-table th, .users-table td {
+            padding: 0.8rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .users-table th {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--accent);
+            font-weight: 600;
+        }
+        
+        .users-table tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        /* Courses Grid */
+        .courses-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        
+        @media (min-width: 768px) {
+            .courses-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        .course-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .course-card h4 {
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+        
+        .course-card p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .course-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to right, var(--danger), #ff6b6b);
+        }
+        
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+        
+        /* Auth Styles */
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        
+        .auth-box {
+            background: rgba(26, 26, 46, 0.9);
+            border-radius: 15px;
+            padding: 2rem;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .auth-box h2 {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            color: var(--accent);
+        }
+        
+        /* Tag chips */
+        .tag-chip {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(167, 139, 250, 0.15);
+            border: 1px solid rgba(167, 139, 250, 0.3);
+            color: var(--accent);
+            padding: 0.4rem 0.6rem 0.4rem 0.9rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .tag-chip button {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 1rem;
+            line-height: 1;
+            padding: 0;
+        }
+        
+        /* Code + airdrop rows */
+        .code-row, .airdrop-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .code-row .code-label {
+            min-width: 90px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+        
+        .code-row input[type="text"] {
+            flex: 1;
+            min-width: 140px;
+            padding: 0.6rem 0.8rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white;
+            font-family: var(--font-mono, monospace);
+        }
+        
+        .code-row .btn, .airdrop-row .btn {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+        }
+        
+        .airdrop-row.expired { opacity: 0.5; }
+        .airdrop-row .airdrop-info { flex: 1; min-width: 200px; }
+        
+        /* Inline course editing */
+        .course-edit-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .course-edit-row input, .course-edit-row select {
+            padding: 0.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            color: white;
+            font-size: 0.85rem;
+        }
+        
+        .course-card img.course-thumb {
+            width: 100%;
+            max-height: 140px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Menu wraps onto more lines, so every button is reachable on a phone */
+        .admin-header { flex-wrap: wrap; gap: 1rem; }
+        .admin-nav { flex-wrap: wrap; gap: 0.5rem; }
+        .approve-link {
+            padding: 0.5rem 1rem; border-radius: 8px; color: #fff; text-decoration: none;
+            background: linear-gradient(to right, var(--success), #20c997); font-size: 0.85rem;
+        }
+        @media (max-width: 600px) {
+            .admin-container { padding: 0.75rem; }
+            .admin-header { padding: 1rem; }
+        }
+        /* One section is shown at a time, so it gets the full width */
+        .admin-content { grid-template-columns: minmax(0, 1fr) !important; max-width: 1100px; margin: 0 auto; }
+        .admin-header { max-width: 1100px; margin-left: auto; margin-right: auto; }
+        select option { background: var(--dark); color: #fff; }
+        .users-table .btn { padding: 0.35rem 0.8rem; font-size: 0.8rem; margin: 0.15rem; white-space: nowrap; }
+        .users-table-container { overflow-x: auto; }
+        .feedback-row { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 0.9rem; margin-bottom: 0.75rem; overflow-wrap: anywhere; }
+        .feedback-row.handled { opacity: 0.55; }
+        .feedback-row p { white-space: pre-line; margin: 0.5rem 0; }
+        .feedback-row .btn, .feedback-row a.btn { padding: 0.4rem 0.9rem; font-size: 0.85rem; margin-right: 0.4rem; }
+        .form-group select { width: 100%; padding: 0.8rem 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: #fff; font-size: 1rem; }
+    </style>
+    <!-- New Year theme (switches itself off after 15 Jan 2027) -->
+    <link rel="stylesheet" href="newyear.css">
+    <script src="newyear.js"></script>
+</head>
+<body>
+    <!-- Loader -->
+    <div class="loader-container" id="loader">
+        <div class="loader">
+            <div class="loader-circle"></div>
+            <div class="loader-circle"></div>
+            <div class="loader-circle"></div>
+        </div>
+        <div class="loader-text">Loading Admin Panel...</div>
+    </div>
+    
+    <!-- Admin Login -->
+    <div class="auth-container" id="auth-container">
+        <div class="auth-box">
+            <h2>Admin Login</h2>
+            <form id="admin-login-form">
+                <div class="form-group">
+                    <label for="admin-email">Email</label>
+                    <input type="email" id="admin-email" placeholder="Admin email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="admin-password">Password</label>
+                    <input type="password" id="admin-password" placeholder="Admin password" required>
+                </div>
+                
+                <button type="submit" class="btn btn-full">Login</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Admin Panel -->
+    <div class="admin-container" id="admin-container">
+        <div class="admin-header">
+            <div class="logo">
+                <img src="logo.png" alt="" onerror="this.style.display='none'">
+                <span>Legend Tech Admin</span>
+            </div>
+            
+            <div class="admin-nav">
+                <button class="nav-btn active" data-section="dashboard">Dashboard</button>
+                <button class="nav-btn" data-section="courses">Manage Courses</button>
+                <button class="nav-btn" data-section="tags">Tags</button>
+                <button class="nav-btn" data-section="codes">Codes</button>
+                <button class="nav-btn" data-section="airdrops">Airdrops</button>
+                <button class="nav-btn" data-section="users">Users</button>
+                <button class="nav-btn" data-section="feedback">Feedback</button>
+                <button class="nav-btn" data-section="socials">Socials</button>
+                <a class="approve-link" href="approve.html">Approve LP</a>
+                <button class="nav-btn" id="logout-btn">Logout</button>
+            </div>
+        </div>
+        
+        <div class="admin-content">
+            <!-- Dashboard Section -->
+            <div class="admin-section" id="dashboard-section">
+                <h2 class="section-title">Dashboard Overview</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="total-users">0</div>
+                        <div class="stat-label">Total Users</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-number" id="total-courses">0</div>
+                        <div class="stat-label">Total Courses</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-number" id="active-users">0</div>
+                        <div class="stat-label">Active Users</div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <div class="stat-number" id="total-lp">0</div>
+                        <div class="stat-label">Total LP Distributed</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Add Course Section -->
+            <div class="admin-section" id="courses-section" style="display: none;">
+                <h2 class="section-title">Add New Course</h2>
+                
+                <form id="course-form">
+                    <div class="form-group">
+                        <label for="course-title">Name of Course</label>
+                        <input type="text" id="course-title" placeholder="Enter course title" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-description">Description</label>
+                        <textarea id="course-description" placeholder="Enter course description" required></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-id">Course ID</label>
+                        <input type="text" id="course-id" placeholder="e.g. ABCD" required>
+                        <small style="color: rgba(255,255,255,0.6); display: block; margin-top: 0.4rem;">
+                            This is the ID users will type in on the certificate page — must be unique.
+                        </small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-tag-select">Classification Tag</label>
+                        <select id="course-tag-select" required>
+                            <option value="">Select a tag&hellip;</option>
+                        </select>
+                        <small style="color: rgba(255,255,255,0.6); display: block; margin-top: 0.4rem;">
+                            No tags yet? Add one in the "Tags" section first.
+                        </small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-price">Price (LP)</label>
+                        <input type="number" id="course-price" min="0" step="1" value="50" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: 500;">
+                            <input type="checkbox" id="course-has-certificate" style="width: auto;">
+                            Certificate available for this course
+                        </label>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-image-file">Course Picture</label>
+                        <input type="file" id="course-image-file" accept="image/*">
+                        <small style="color: rgba(255,255,255,0.6); display: block; margin: 0.4rem 0;">
+                            Upload an image directly, or paste a URL below instead.
+                        </small>
+                        <input type="url" id="course-image-url" placeholder="Or paste an image URL">
+                        <div id="course-image-preview" style="margin-top: 0.6rem;"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="course-url">Course Content Link</label>
+                        <input type="url" id="course-url" placeholder="Enter course content link (e.g. Drive folder)" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-full" id="course-submit-btn">Add Course</button>
+                </form>
+                
+                <h3 class="section-title" style="margin-top: 2rem;">Existing Courses</h3>
+                <div class="courses-grid" id="existing-courses">
+                    <!-- Courses will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Tags Section -->
+            <div class="admin-section" id="tags-section" style="display: none;">
+                <h2 class="section-title">Course Classification Tags</h2>
+                <p style="color: rgba(255,255,255,0.7); margin-bottom: 1rem;">
+                    These are the tabs users see on the Learn page ("All" is automatic — no need to add it). Add as many as you like; courses are assigned a tag when you add or edit them.
+                </p>
+                
+                <form id="tag-form" style="display: flex; gap: 0.75rem; align-items: flex-start; flex-wrap: wrap;">
+                    <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+                        <input type="text" id="new-tag-name" placeholder="e.g. Web Dev" required>
+                    </div>
+                    <button type="submit" class="btn">Add Tag</button>
+                </form>
+                
+                <div id="tags-list" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.6rem;">
+                    <!-- Tags loaded here -->
+                </div>
+            </div>
+            
+            <!-- Codes Section (promo + purchase codes) -->
+            <div class="admin-section" id="codes-section" style="display: none;">
+                <h2 class="section-title">Promo Codes (one-time per user)</h2>
+                <form id="promo-code-form" style="display: flex; gap: 0.75rem; align-items: flex-start; flex-wrap: wrap;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <input type="text" id="new-promo-code" placeholder="CODE" style="text-transform: uppercase;" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <input type="number" id="new-promo-amount" placeholder="LP amount" min="1" required>
+                    </div>
+                    <button type="submit" class="btn">Add Promo Code</button>
+                </form>
+                <div id="promo-codes-list" style="margin-top: 1.5rem;"><!-- Loaded here --></div>
+            </div>
+            
+            <!-- Airdrops Section -->
+            <div class="admin-section" id="airdrops-section" style="display: none;">
+                <h2 class="section-title">Create Airdrop</h2>
+                <p style="color: rgba(255,255,255,0.7); margin-bottom: 1rem;">
+                    Gift LP to every member at once. It appears on their dashboard until claimed or until it expires — whichever comes first.
+                </p>
+                <form id="airdrop-form">
+                    <div class="form-group">
+                        <label for="airdrop-amount">LP Amount</label>
+                        <input type="number" id="airdrop-amount" min="1" placeholder="e.g. 500" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="airdrop-message">Message (optional)</label>
+                        <input type="text" id="airdrop-message" placeholder="e.g. Thanks for being a member!">
+                    </div>
+                    <div class="form-group" style="display: flex; gap: 0.75rem;">
+                        <div style="flex: 1;">
+                            <label for="airdrop-duration">Available for</label>
+                            <input type="number" id="airdrop-duration" min="1" value="4" required>
+                        </div>
+                        <div style="flex: 1;">
+                            <label for="airdrop-duration-unit">&nbsp;</label>
+                            <select id="airdrop-duration-unit">
+                                <option value="minutes">Minutes</option>
+                                <option value="hours" selected>Hours</option>
+                                <option value="days">Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-full">Launch Airdrop</button>
+                </form>
+                
+                <h3 class="section-title" style="margin-top: 2rem;">Recent Airdrops</h3>
+                <div id="airdrops-list"><!-- Loaded here --></div>
+            </div>
+            
+            <!-- Feedback Section -->
+            <div class="admin-section" id="feedback-section" style="display: none;">
+                <h2 class="section-title">User Feedback</h2>
+                <div id="feedback-list"><!-- Loaded here --></div>
+            </div>
+            
+            <!-- Socials Section -->
+            <div class="admin-section" id="socials-section" style="display: none;">
+                <h2 class="section-title">Social Links</h2>
+                <p style="color: rgba(255,255,255,0.7); margin-bottom: 1rem;">These appear on the Socials page of the site.</p>
+                <form id="social-form">
+                    <div class="form-group">
+                        <label for="social-name">Name</label>
+                        <input type="text" id="social-name" placeholder="e.g. TikTok" maxlength="40" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="social-url">Link</label>
+                        <input type="url" id="social-url" placeholder="https://..." required>
+                    </div>
+                    <button type="submit" class="btn btn-full">Add Link</button>
+                </form>
+                <div id="socials-admin-list" style="margin-top: 1.5rem;"></div>
+            </div>
+            
+            <!-- Users Section -->
+            <div class="admin-section" id="users-section" style="display: none;">
+                <h2 class="section-title">Registered Users</h2>
+                <p style="color: rgba(255,255,255,0.7); margin-bottom: 1rem;">
+                    <b>Restrict</b> turns off chat, rewards, unlocking, buying and feedback, and can be undone.
+                    <b>Delete</b> erases the profile and chat messages and blocks that login.
+                </p>
+                <div class="form-group">
+                    <input type="text" id="user-search" placeholder="Search by name, email or User ID">
+                </div>
+                
+                <div class="users-table-container">
+                    <table class="users-table">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Country</th>
+                                <th>LP Balance</th>
+                                <th>Joined Date</th>
+                                <th>User ID</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body">
+                            <!-- Users will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <h3 class="section-title" style="margin-top: 2rem;">Deleted accounts</h3>
+                <div id="banned-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="admin.js"></script>
+</body>
+</html>

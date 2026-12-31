@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate of Completion - Legend Tech Academy</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="icon" href="logo.png">
+    <style>
+        :root {
+            --primary: #4a00e0;
+            --secondary: #8e2de2;
+            --accent: #a78bfa;
+            --dark: #1a1a2e;
+            --light: #f8f9fa;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --font-heading: 'Inter', 'Segoe UI', sans-serif;
+            --font-body: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --font-signature: 'Dancing Script', cursive;
+        }
+
+        html { overflow-x: hidden; width: 100%; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-body);
+        }
+
+        h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
+        h1, h2, h3 { font-size: 16px; line-height: 1.6; }
+        code, pre, .mono { font-family: var(--font-mono); }
+
+        body {
+            background-color: var(--dark);
+            color: var(--light);
+            min-height: 100vh;
+            overflow-x: hidden;
+            width: 100%;
+            font-size: 16px;
+            line-height: 1.6;
+            background-image:
+                linear-gradient(rgba(26,26,46,0.95), rgba(26,26,46,0.95)),
+                repeating-linear-gradient(0deg, rgba(167,139,250,0.06) 0px, rgba(167,139,250,0.06) 1px, transparent 1px, transparent 40px),
+                repeating-linear-gradient(90deg, rgba(167,139,250,0.06) 0px, rgba(167,139,250,0.06) 1px, transparent 1px, transparent 40px);
+        }
+
+        img { max-width: 100%; height: auto; }
+
+        /* Loader (matches the rest of the site) */
+        .loader-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(26, 26, 46, 0.95);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 9999;
+        }
+        .loader { width: 90px; height: 90px; position: relative; }
+        .loader-circle {
+            position: absolute; width: 100%; height: 100%;
+            border: 7px solid transparent; border-top-color: var(--accent);
+            border-radius: 50%; animation: spin 1.5s linear infinite;
+        }
+        .loader-circle:nth-child(2) { border-top-color: var(--secondary); animation-delay: 0.3s; width: 78%; height: 78%; top: 11%; left: 11%; }
+        .loader-circle:nth-child(3) { border-top-color: var(--primary); animation-delay: 0.6s; width: 56%; height: 56%; top: 22%; left: 22%; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        header {
+            background: rgba(26, 26, 46, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 1rem 1.5rem;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.3);
+        }
+        .logo { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.2rem; }
+        .logo img { height: 30px; }
+        .logo span {
+            background: linear-gradient(to right, var(--accent), var(--secondary));
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        header a.back-link { color: rgba(255,255,255,0.75); text-decoration: none; font-size: 0.9rem; }
+        header a.back-link:hover { color: var(--accent); }
+
+        .container { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+        .page-heading { text-align: center; margin-bottom: 2rem; }
+        .page-heading h1 { font-size: 1.6rem !important; color: var(--accent); margin-bottom: 0.5rem; }
+        .page-heading p { color: rgba(255,255,255,0.7); font-size: 0.95rem; }
+
+        .panel {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 14px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            backdrop-filter: blur(8px);
+        }
+
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: rgba(255,255,255,0.85); }
+        .form-group input {
+            width: 100%; padding: 0.8rem 1rem;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px; color: white; font-size: 1rem;
+            font-family: var(--font-mono);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .form-group input:focus { outline: none; border-color: var(--accent); background: rgba(255,255,255,0.12); }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+            padding: 0.85rem 1.5rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white; border: none; border-radius: 8px;
+            font-weight: 600; font-size: 1rem; cursor: pointer;
+            transition: transform 0.25s, box-shadow 0.25s;
+            width: 100%;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(74,0,224,0.4); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-secondary { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); }
+        .btn-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .btn-row .btn { flex: 1; min-width: 160px; }
+
+        .status-message {
+            padding: 0.9rem 1rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .status-message.error { display: block; background: rgba(220,53,69,0.15); border: 1px solid rgba(220,53,69,0.4); color: #ff8b96; }
+        .status-message.info { display: block; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.3); color: var(--accent); }
+        .status-message.success { display: block; background: rgba(40,167,69,0.15); border: 1px solid rgba(40,167,69,0.4); color: #7ee897; }
+
+        .found-course-card { display: flex; align-items: center; gap: 1rem; }
+        .found-course-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+        .found-course-card h3 { color: var(--accent); margin-bottom: 0.25rem; font-size: 1.1rem !important; }
+        .found-course-card p { color: rgba(255,255,255,0.7); font-size: 0.85rem; }
+
+        /* ---- The certificate itself ---- */
+        #certificate-wrapper { display: none; }
+
+        .certificate {
+            position: relative;
+            background: linear-gradient(145deg, #12121f 0%, #1a1a2e 55%, #201042 100%);
+            border-radius: 16px;
+            padding: 2.5rem 2rem;
+            overflow: hidden;
+            border: 1px solid rgba(167,139,250,0.35);
+            box-shadow: 0 0 0 1px rgba(167,139,250,0.1), 0 20px 60px rgba(74,0,224,0.35);
+        }
+
+        /* techy circuit-line corner accents, pure CSS/SVG so html2canvas can capture them */
+        .certificate::before, .certificate::after {
+            content: '';
+            position: absolute;
+            width: 140px; height: 140px;
+            border: 2px solid var(--accent);
+            opacity: 0.5;
+        }
+        .certificate::before { top: 14px; left: 14px; border-right: none; border-bottom: none; border-radius: 16px 0 0 0; }
+        .certificate::after { bottom: 14px; right: 14px; border-left: none; border-top: none; border-radius: 0 0 16px 0; }
+
+        .cert-inner { position: relative; z-index: 2; text-align: center; }
+
+        .cert-topline {
+            display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+            margin-bottom: 1.25rem;
+        }
+        .cert-topline img { height: 42px; }
+        .cert-brand {
+            font-size: 1.1rem; font-weight: 800; letter-spacing: 1px;
+            background: linear-gradient(to right, var(--accent), var(--secondary));
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+
+        .cert-eyebrow {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--accent);
+            opacity: 0.85;
+            margin-bottom: 0.5rem;
+        }
+
+        .cert-title {
+            font-size: 1.8rem !important;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 1.25rem;
+            text-shadow: 0 0 20px rgba(167,139,250,0.5);
+        }
+
+        .cert-presented-to { color: rgba(255,255,255,0.6); font-size: 0.85rem; margin-bottom: 0.35rem; }
+        .cert-recipient {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 1.25rem;
+            word-break: break-word;
+        }
+
+        .cert-body-text { color: rgba(255,255,255,0.8); font-size: 0.95rem; margin-bottom: 0.35rem; }
+        .cert-course-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0.35rem 0 1.5rem;
+        }
+
+        .cert-footer {
+            display: flex; justify-content: space-between; align-items: flex-end;
+            flex-wrap: wrap; gap: 1rem;
+            border-top: 1px dashed rgba(167,139,250,0.35);
+            padding-top: 1.25rem; margin-top: 0.5rem;
+            text-align: left;
+        }
+        .cert-footer-block { flex: 1; min-width: 140px; }
+        .cert-footer-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; color: rgba(255,255,255,0.5); margin-bottom: 0.25rem; }
+        .cert-footer-value { font-size: 0.95rem; color: #fff; font-weight: 600; }
+        .cert-signature {
+            font-family: var(--font-signature);
+            font-size: 2rem;
+            color: var(--accent);
+            line-height: 1;
+        }
+        .cert-tutor { font-size: 0.8rem; color: rgba(255,255,255,0.6); margin-top: 0.15rem; }
+
+        .cert-id {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.4);
+            margin-top: 1.25rem;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        #download-actions { margin-top: 1.5rem; }
+
+        @media (min-width: 600px) {
+            .cert-title { font-size: 2.2rem !important; }
+            .cert-recipient { font-size: 2.5rem; }
+        }
+    </style>
+    <!-- New Year theme (switches itself off after 15 Jan 2027) -->
+    <link rel="stylesheet" href="newyear.css">
+    <script src="newyear.js"></script>
+</head>
+<body>
+    <div class="loader-container" id="loader">
+        <div class="loader">
+            <div class="loader-circle"></div>
+            <div class="loader-circle"></div>
+            <div class="loader-circle"></div>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo">
+            <img src="logo.png" alt="Legend Tech Academy">
+            <span>Legend Tech Academy</span>
+        </div>
+        <a href="index.html" class="back-link"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+    </header>
+
+    <div class="container">
+        <div class="page-heading">
+            <h1><i class="fas fa-award"></i> Certificate of Completion</h1>
+            <p>Enter your course ID to generate and download your certificate.</p>
+        </div>
+
+        <div id="status-area"></div>
+
+        <!-- Step 1: not logged in -->
+        <div class="panel" id="login-required-panel" style="display:none; text-align:center;">
+            <p style="margin-bottom:1rem;">You need to be logged in to generate a certificate.</p>
+            <a href="index.html" class="btn" style="text-decoration:none;">Go to Login</a>
+        </div>
+
+        <!-- Step 2: course ID lookup -->
+        <div class="panel" id="lookup-panel">
+            <div class="form-group">
+                <label for="course-id-input">Course ID</label>
+                <input type="text" id="course-id-input" placeholder="e.g. ABCD" autocomplete="off">
+            </div>
+            <button class="btn" id="lookup-btn"><i class="fas fa-search"></i> Find My Course</button>
+        </div>
+
+        <!-- Step 3: course found, confirm before generating -->
+        <div class="panel" id="found-panel" style="display:none;">
+            <div class="found-course-card">
+                <img id="found-course-image" src="" alt="">
+                <div>
+                    <h3 id="found-course-title"></h3>
+                    <p id="found-course-desc"></p>
+                </div>
+            </div>
+            <div style="margin-top:1.25rem;">
+                <button class="btn" id="generate-btn"><i class="fas fa-certificate"></i> Generate My Certificate</button>
+            </div>
+        </div>
+
+        <!-- Step 4: the certificate + downloads -->
+        <div id="certificate-wrapper">
+            <div class="certificate" id="certificate">
+                <div class="cert-inner">
+                    <div class="cert-topline">
+                        <img src="logo.png" alt="Legend Tech Academy" onerror="this.style.display='none'">
+                        <span class="cert-brand">LEGEND TECH ACADEMY</span>
+                    </div>
+                    <div class="cert-eyebrow">Certificate &middot; Verified Completion</div>
+                    <div class="cert-title">Certificate of Completion</div>
+
+                    <div class="cert-presented-to">This certificate is proudly presented to</div>
+                    <div class="cert-recipient" id="cert-recipient-name">&nbsp;</div>
+
+                    <div class="cert-body-text">for successfully completing the course</div>
+                    <div class="cert-course-title" id="cert-course-title">&nbsp;</div>
+
+                    <div class="cert-footer">
+                        <div class="cert-footer-block">
+                            <div class="cert-footer-label">Date Issued</div>
+                            <div class="cert-footer-value" id="cert-date"></div>
+                        </div>
+                        <div class="cert-footer-block" style="text-align:right;">
+                            <div class="cert-signature">Legend Tech</div>
+                            <div class="cert-tutor">Legend Tech Academy &middot; Tutor</div>
+                        </div>
+                    </div>
+
+                    <div class="cert-id" id="cert-id"></div>
+                </div>
+            </div>
+
+            <div id="download-actions" class="btn-row">
+                <button class="btn" id="download-png-btn"><i class="fas fa-image"></i> Download as Image</button>
+                <button class="btn btn-secondary" id="download-pdf-btn"><i class="fas fa-file-pdf"></i> Download as PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const firebaseConfig = {
+                apiKey: "AIzaSyC6O2VX4GPnPAC9U12faOh2WGq7S536OWc",
+                authDomain: "legend-tech-07.firebaseapp.com",
+                projectId: "legend-tech-07",
+                storageBucket: "legend-tech-07.appspot.com",
+                messagingSenderId: "478316698486",
+                appId: "1:478316698486:web:f197ea6f7860eb462cb857"
+            };
+            firebase.initializeApp(firebaseConfig);
+            const db = firebase.firestore();
+            const auth = firebase.auth();
+
+            // ---- DOM ----
+            const loader = document.getElementById('loader');
+            const statusArea = document.getElementById('status-area');
+            const loginRequiredPanel = document.getElementById('login-required-panel');
+            const lookupPanel = document.getElementById('lookup-panel');
+            const foundPanel = document.getElementById('found-panel');
+            const certWrapper = document.getElementById('certificate-wrapper');
+            const courseIdInput = document.getElementById('course-id-input');
+            const lookupBtn = document.getElementById('lookup-btn');
+            const generateBtn = document.getElementById('generate-btn');
+
+            let currentUser = null;
+            let foundCourse = null;
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text == null ? '' : String(text);
+                return div.innerHTML;
+            }
+
+            function showStatus(message, type) {
+                statusArea.innerHTML = `<div class="status-message ${type}">${escapeHtml(message)}</div>`;
+                statusArea.querySelector('.status-message').style.display = 'block';
+            }
+            function clearStatus() { statusArea.innerHTML = ''; }
+
+            function hideLoader() { loader.style.display = 'none'; }
+            setTimeout(hideLoader, 4000); // safety net, same pattern as the rest of the site
+
+            // ---- Auth ----
+            auth.onAuthStateChanged(async (user) => {
+                hideLoader();
+                if (!user) {
+                    loginRequiredPanel.style.display = 'block';
+                    lookupPanel.style.display = 'none';
+                    return;
+                }
+                try {
+                    const doc = await db.collection('users').doc(user.uid).get();
+                    if (!doc.exists) {
+                        loginRequiredPanel.style.display = 'block';
+                        lookupPanel.style.display = 'none';
+                        return;
+                    }
+                    currentUser = { uid: user.uid, ...doc.data() };
+                    loginRequiredPanel.style.display = 'none';
+                    lookupPanel.style.display = 'block';
+
+                    // If a course was passed in the URL (e.g. from the "I've
+                    // Completed This Course" button, or a link the admin attached
+                    // to the course content), skip straight to looking it up.
+                    const params = new URLSearchParams(window.location.search);
+                    const courseParam = params.get('course');
+                    if (courseParam) {
+                        courseIdInput.value = courseParam;
+                        lookupCourse(courseParam);
+                    }
+                } catch (error) {
+                    console.error('Error loading user:', error);
+                    showStatus('Something went wrong loading your account. Please try again.', 'error');
+                }
+            });
+
+            // ---- Step 1: look up the course by its Course ID ----
+            async function lookupCourse(rawId) {
+                const courseId = (rawId || courseIdInput.value).trim().toUpperCase();
+                if (!courseId) {
+                    showStatus('Please enter a course ID.', 'error');
+                    return;
+                }
+
+                clearStatus();
+                foundPanel.style.display = 'none';
+                certWrapper.style.display = 'none';
+                lookupBtn.disabled = true;
+                lookupBtn.textContent = 'Searching...';
+
+                try {
+                    const snapshot = await db.collection('courses').where('courseId', '==', courseId).limit(1).get();
+
+                    if (snapshot.empty) {
+                        showStatus(`No course found with ID "${courseId}". Double-check the ID, or ask an admin if this is an older course that hasn't been added to the certificate system yet.`, 'error');
+                        return;
+                    }
+
+                    const doc = snapshot.docs[0];
+                    foundCourse = { docId: doc.id, ...doc.data() };
+
+                    if (!foundCourse.hasCertificate) {
+                        showStatus(`"${foundCourse.title}" doesn't offer a certificate.`, 'info');
+                        return;
+                    }
+
+                    const unlocked = currentUser.unlockedCourses || [];
+                    const isUnlocked = unlocked.includes(foundCourse.courseId) || unlocked.includes(Number(foundCourse.courseId));
+                    if (!isUnlocked) {
+                        showStatus(`You haven't unlocked "${foundCourse.title}" yet. Unlock it from the Learn page first.`, 'error');
+                        return;
+                    }
+
+                    // All good — show the confirmation card
+                    document.getElementById('found-course-title').textContent = foundCourse.title;
+                    document.getElementById('found-course-desc').textContent = 'Course ID: ' + foundCourse.courseId;
+                    const img = document.getElementById('found-course-image');
+                    img.src = foundCourse.image || '';
+                    img.alt = foundCourse.title;
+                    foundPanel.style.display = 'block';
+                } catch (error) {
+                    console.error('Error looking up course:', error);
+                    showStatus('Something went wrong looking up that course. Please try again.', 'error');
+                } finally {
+                    lookupBtn.disabled = false;
+                    lookupBtn.textContent = 'Find My Course';
+                }
+            }
+
+            lookupBtn.addEventListener('click', () => lookupCourse());
+            courseIdInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); lookupCourse(); }
+            });
+
+            // ---- Step 2: generate the certificate ----
+            function generateCertId(course) {
+                const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+                const uidPart = (currentUser.uid || '').substring(0, 6).toUpperCase();
+                return `LTA-${course.courseId}-${uidPart}-${rand}`;
+            }
+
+            generateBtn.addEventListener('click', async () => {
+                if (!foundCourse || !currentUser) return;
+
+                const certId = generateCertId(foundCourse);
+                const issueDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+                document.getElementById('cert-recipient-name').textContent = currentUser.username || 'Legend Tech Student';
+                document.getElementById('cert-course-title').textContent = foundCourse.title;
+                document.getElementById('cert-date').textContent = issueDate;
+                document.getElementById('cert-id').textContent = certId;
+
+                certWrapper.style.display = 'block';
+                certWrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                // Best-effort record for the admin's own reference. Never blocks
+                // the certificate itself if this write fails for any reason.
+                try {
+                    await db.collection('certificates').add({
+                        certId,
+                        uid: currentUser.uid,
+                        username: currentUser.username || '',
+                        courseId: foundCourse.courseId,
+                        courseTitle: foundCourse.title,
+                        issuedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                } catch (error) {
+                    console.warn('Could not save a record of this certificate (non-blocking):', error);
+                }
+            });
+
+            // ---- Downloads ----
+            function certFileName(ext) {
+                const safeName = (currentUser && currentUser.username ? currentUser.username : 'certificate').replace(/[^a-z0-9]+/gi, '-');
+                const safeCourse = (foundCourse ? foundCourse.courseId : 'course').replace(/[^a-z0-9]+/gi, '-');
+                return `legend-tech-certificate-${safeName}-${safeCourse}.${ext}`;
+            }
+
+            document.getElementById('download-png-btn').addEventListener('click', async function () {
+                const btn = this;
+                btn.disabled = true;
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
+                try {
+                    const canvas = await html2canvas(document.getElementById('certificate'), { backgroundColor: '#1a1a2e', scale: 2 });
+                    const link = document.createElement('a');
+                    link.download = certFileName('png');
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                } catch (error) {
+                    console.error('Error generating image:', error);
+                    showStatus('Could not generate the image. Please try again.', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = original;
+                }
+            });
+
+            document.getElementById('download-pdf-btn').addEventListener('click', async function () {
+                const btn = this;
+                btn.disabled = true;
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
+                try {
+                    const canvas = await html2canvas(document.getElementById('certificate'), { backgroundColor: '#1a1a2e', scale: 2 });
+                    const imgData = canvas.toDataURL('image/png');
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF({
+                        orientation: 'landscape',
+                        unit: 'px',
+                        format: [canvas.width, canvas.height]
+                    });
+                    pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                    pdf.save(certFileName('pdf'));
+                } catch (error) {
+                    console.error('Error generating PDF:', error);
+                    showStatus('Could not generate the PDF. Please try again.', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = original;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

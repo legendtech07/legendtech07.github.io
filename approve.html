@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Approve LP - Legend Tech Admin</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <style>
+        :root { --primary: #4a00e0; --secondary: #8e2de2; --accent: #a78bfa; --dark: #1a1a2e; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', 'Segoe UI', sans-serif; }
+        body { background: var(--dark); color: #fff; min-height: 100vh; padding: 1rem; line-height: 1.5; }
+        main { max-width: 560px; margin: 0 auto; }
+        h1 { font-size: 1.4rem; color: var(--accent); margin: 0.5rem 0 1rem; }
+        h2 { font-size: 1.05rem; color: var(--accent); margin-bottom: 0.75rem; }
+        .panel { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 1.25rem; margin-bottom: 1rem; }
+        label { display: block; margin: 0.75rem 0 0.35rem; }
+        input, select { width: 100%; padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: #26264a; color: #fff; font-size: 1rem; }
+        button { width: 100%; margin-top: 0.9rem; padding: 0.8rem; border: 0; border-radius: 8px; color: #fff; font-weight: 700; cursor: pointer; background: linear-gradient(to right, var(--primary), var(--secondary)); }
+        button:disabled { opacity: 0.6; cursor: wait; }
+        a { color: var(--accent); }
+        .muted { color: rgba(255,255,255,0.65); font-size: 0.85rem; }
+        .row { padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.9rem; overflow-wrap: anywhere; }
+        [hidden] { display: none !important; }
+    </style>
+    <!-- New Year theme (switches itself off after 15 Jan 2027) -->
+    <link rel="stylesheet" href="newyear.css">
+    <script src="newyear.js"></script>
+</head>
+<body>
+<main>
+    <h1>Approve LP purchases</h1>
+    <p class="muted" id="status">Checking your login…</p>
+
+    <form class="panel" id="login-form" hidden>
+        <h2>Admin login</h2>
+        <label for="email">Email</label><input type="email" id="email" required>
+        <label for="password">Password</label><input type="password" id="password" required>
+        <button type="submit">Login</button>
+    </form>
+
+    <div id="panel" hidden>
+        <p style="margin-bottom:0.75rem;"><a href="admin.html">← Back to admin panel</a></p>
+
+        <form class="panel" id="find-form">
+            <h2>1. Find the buyer</h2>
+            <label for="user-code">User ID (from their WhatsApp message)</label>
+            <input type="text" id="user-code" placeholder="LT-XXXXXX" autocomplete="off" required>
+            <button type="submit">Find user</button>
+        </form>
+
+        <form class="panel" id="approve-form" hidden>
+            <h2>2. Confirm the purchase</h2>
+            <p id="buyer"></p>
+            <label for="package">LP bought</label>
+            <select id="package">
+                <option value="100">100 LP (₦500)</option>
+                <option value="500">500 LP (₦2,500)</option>
+                <option value="1000">1,000 LP (₦4,500)</option>
+                <option value="5000">5,000 LP (₦20,000)</option>
+                <option value="15000">15,000 LP (₦50,000)</option>
+                <option value="custom">Other amount</option>
+            </select>
+            <div id="custom-box" hidden>
+                <label for="custom">LP amount</label><input type="number" id="custom" min="1" step="1">
+            </div>
+            <label for="decision">Is the transaction approved?</label>
+            <select id="decision" required>
+                <option value="">Choose…</option>
+                <option value="approved">Approved: payment received</option>
+                <option value="rejected">Not approved</option>
+            </select>
+            <label for="note">Note (optional, the user sees it if not approved)</label>
+            <input type="text" id="note" maxlength="200">
+            <button type="submit">Submit</button>
+        </form>
+
+        <div class="panel">
+            <h2>Recent decisions</h2>
+            <div id="history" class="muted">Loading…</div>
+        </div>
+
+        <details class="panel">
+            <summary>One-time setup (do this once after updating the site)</summary>
+            <button type="button" id="setup-ids">1. Give every existing user a User ID</button>
+            <button type="button" id="setup-links">2. Hide the links of courses already in the database</button>
+            <label for="import-file">3. Import the old courses: choose your private courses file</label>
+            <input type="file" id="import-file" accept=".json,application/json">
+        </details>
+    </div>
+</main>
+<script src="approve.js"></script>
+</body>
+</html>
