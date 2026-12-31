@@ -1,0 +1,252 @@
+rules_version = '2';
+
+// Legend Tech Academy security rules.
+// Paste all of this into Firebase console > Firestore Database > Rules > Publish.
+// The rule of thumb: users may only change their LP in the exact ways listed
+// below. Everything not allowed here is refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function isAdmin() {
+      return signedIn()
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.get('isAdmin', false) == true;
+    }
+    // Accounts an admin has removed
+    function isBanned() { return exists(/databases/$(database)/documents/banned/$(request.auth.uid)); }
+    // Signed in and not removed
+    function isMember() { return signedIn() && !isBanned(); }
+    // Also not restricted: may chat, earn and spend LP, and send feedback
+    function canAct() { return isMember() && get(userPath(request.auth.uid)).data.get('restricted', false) != true; }
+    function targetNotAdmin(uid) {
+      return !exists(userPath(uid)) || get(userPath(uid)).data.get('isAdmin', false) != true;
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ---------------- Users ----------------
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && !isBanned() && validNewProfile();
+      // isAdmin can only ever be set by hand in the Firebase console
+      // Admins can never restrict or remove another admin
+      allow update: if (isAdmin() && !changed().hasAny(['isAdmin'])
+                          && (!changed().hasAny(['restricted']) || resource.data.get('isAdmin', false) != true))
+        || (isOwner(uid) && (
+              isRepair()
+              || (changed().hasOnly(['userCode']) && isNewUserCode(uid))
+              || (changed().hasOnly(['lp', 'streak', 'lastClaimDate', 'lastClaimDay'])
+                  && changed().hasAll(['lp', 'lastClaimDay']) && canAct() && isDailyClaim())
+              || (changed().hasOnly(['lp', 'usedPromoCodes'])
+                  && changed().hasAll(['lp', 'usedPromoCodes']) && canAct() && isPromo())
+              || (changed().hasOnly(['lp', 'lastAirdropId'])
+                  && changed().hasAll(['lp', 'lastAirdropId']) && canAct() && isAirdrop(uid))
+              || (changed().hasOnly(['lp', 'unlockedCourses', 'lastUnlock'])
+                  && changed().hasAll(['unlockedCourses']) && canAct() && isUnlock())));
+      allow delete: if isAdmin() && resource.data.get('isAdmin', false) != true;
+
+      function validNewProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['username', 'email', 'country', 'lp', 'streak', 'lastClaimDate',
+                                 'unlockedCourses', 'usedBonusCodes', 'usedPromoCodes', 'createdAt'])
+          && d.username is string && d.username.size() > 0 && d.username.size() <= 40
+          && d.email is string && d.country is string
+          && d.lp == 100 && d.streak == 0 && d.lastClaimDate == null
+          && d.unlockedCourses == [] && d.usedBonusCodes == [] && d.usedPromoCodes == []
+          && d.createdAt == request.time;
+      }
+
+      // Filling in fields that old accounts are missing
+      function isRepair() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let c = changed();
+        return c.hasOnly(['username', 'email', 'country', 'lp', 'streak', 'lastClaimDate',
+                          'unlockedCourses', 'usedBonusCodes', 'usedPromoCodes'])
+          && (!c.hasAny(['username']) || ((!('username' in o) || o.username == null || o.username == '') && d.username is string))
+          && (!c.hasAny(['email']) || (!('email' in o) && d.email is string))
+          && (!c.hasAny(['country']) || ((!('country' in o) || o.country == null || o.country == '') && d.country is string))
+          && (!c.hasAny(['lp']) || fixedNumber('lp'))
+          && (!c.hasAny(['streak']) || fixedNumber('streak'))
+          && (!c.hasAny(['lastClaimDate']) || (!('lastClaimDate' in o) && d.lastClaimDate == null))
+          && (!c.hasAny(['unlockedCourses']) || ((!('unlockedCourses' in o) || !(o.unlockedCourses is list)) && d.unlockedCourses == []))
+          && (!c.hasAny(['usedBonusCodes']) || ((!('usedBonusCodes' in o) || !(o.usedBonusCodes is list)) && d.usedBonusCodes == []))
+          && (!c.hasAny(['usedPromoCodes']) || ((!('usedPromoCodes' in o) || !(o.usedPromoCodes is list)) && d.usedPromoCodes == []));
+      }
+      // A missing number becomes 0; a number stored as text becomes that number
+      function fixedNumber(key) {
+        let o = resource.data.get(key, null);
+        let n = request.resource.data[key];
+        return (o == null && n == 0)
+          || (o is string && (n == 0 || (o.matches('^[0-9]+$') && n == int(o))));
+      }
+
+      // Giving an account its User ID, once
+      function isNewUserCode(uid) {
+        let code = request.resource.data.userCode;
+        return !('userCode' in resource.data)
+          && getAfter(/databases/$(database)/documents/userIds/$(code)).data.uid == uid;
+      }
+
+      // Daily reward. Days are counted by the server in Nigerian time (UTC+1).
+      function isDailyClaim() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let today = int((request.time.toMillis() + 3600000) / 86400000);
+        return d.lastClaimDay == today
+          && o.get('lastClaimDay', 0) < today
+          && (('lastClaimDay' in o)
+                ? d.streak == (o.lastClaimDay == today - 1 ? o.streak + 1 : 1)
+                : (d.streak == 1 || d.streak == o.streak + 1))
+          && d.lp == o.lp + (d.streak % 7 == 0 ? 40 : 10);
+      }
+
+      function isPromo() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let code = d.usedPromoCodes[d.usedPromoCodes.size() - 1];
+        let promo = get(/databases/$(database)/documents/promoCodes/$(code)).data;
+        return !(code in o.usedPromoCodes)
+          && d.usedPromoCodes == o.usedPromoCodes.concat([code])
+          && promo.get('active', true) != false
+          && d.lp == o.lp + promo.amount;
+      }
+
+      // Airdrop LP is only added together with creating the claim record
+      function isAirdrop(uid) {
+        let d = request.resource.data;
+        let id = d.lastAirdropId;
+        let drop = get(/databases/$(database)/documents/airdrops/$(id)).data;
+        let claim = /databases/$(database)/documents/airdrops/$(id)/claims/$(uid);
+        return !exists(claim) && existsAfter(claim)
+          && drop.active == true && drop.expiresAt > request.time
+          && d.lp == resource.data.lp + drop.amount;
+      }
+
+      function isUnlock() {
+        let d = request.resource.data;
+        let o = resource.data;
+        let course = get(/databases/$(database)/documents/courses/$(d.lastUnlock)).data;
+        let id = course.get('courseId', d.lastUnlock);
+        return !(id in o.unlockedCourses)
+          && d.unlockedCourses == o.unlockedCourses.concat([id])
+          && d.lp == o.lp - course.get('price', 50)
+          && d.lp >= 0;
+      }
+    }
+
+    // One document per User ID, so no two people can have the same one
+    match /userIds/{code} {
+      allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && code.matches('^LT-[A-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && (isAdmin()
+            || (request.resource.data.uid == request.auth.uid
+                && !('userCode' in get(userPath(request.auth.uid)).data)
+                && getAfter(userPath(request.auth.uid)).data.userCode == code));
+      allow update: if false;
+      allow delete: if isAdmin() && targetNotAdmin(resource.data.uid);
+    }
+
+    // ---------------- Removed accounts ----------------
+    match /banned/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() && targetNotAdmin(uid);
+    }
+
+    // ---------------- Social links ----------------
+    match /socials/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // ---------------- LP purchases (written by admins only) ----------------
+    match /purchases/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---------------- Courses ----------------
+    match /courses/{courseDoc} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    // The private links: only for people who unlocked the course
+    match /courseLinks/{courseDoc} {
+      allow get: if isAdmin() || (isMember() && hasUnlocked(courseDoc));
+      allow list, write: if isAdmin();
+
+      function hasUnlocked(courseDoc) {
+        let id = get(/databases/$(database)/documents/courses/$(courseDoc)).data.get('courseId', courseDoc);
+        let mine = get(userPath(request.auth.uid)).data.unlockedCourses;
+        return id in mine || (id.matches('^[0-9]+$') && int(id) in mine);
+      }
+    }
+    match /courseTags/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // ---------------- Messages from admins ----------------
+    match /notifications/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    match /announcements/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    match /broadcasts/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // ---------------- Codes and airdrops ----------------
+    // Users can check a code they typed, but cannot list the codes
+    match /promoCodes/{code} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+    match /airdrops/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      match /claims/{claimUid} {
+        allow get: if isOwner(claimUid) || isAdmin();
+        allow list: if isAdmin();
+        allow create: if isOwner(claimUid) && canAct()
+          && get(userPath(claimUid)).data.get('lastAirdropId', '') != id
+          && getAfter(userPath(claimUid)).data.lastAirdropId == id;
+      }
+    }
+
+    // ---------------- Chat, feedback, certificates ----------------
+    match /globalChat/{id} {
+      allow read: if isMember();
+      allow create: if canAct()
+        && request.resource.data.keys().hasOnly(['username', 'message', 'time', 'timestamp', 'userId', 'replyTo'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.username == get(userPath(request.auth.uid)).data.username
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.timestamp == request.time;
+      allow delete: if isAdmin() || (canAct() && resource.data.userId == request.auth.uid);
+    }
+    match /feedback/{id} {
+      allow create: if canAct() && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+    match /certificates/{id} {
+      allow create: if canAct() && request.resource.data.uid == request.auth.uid;
+      allow read: if isAdmin();
+    }
+  }
+}
